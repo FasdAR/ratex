@@ -28,9 +28,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,7 +62,7 @@ fun ListCurrencyRateRoute(
     showError: (Context, String) -> Unit = { context, message -> Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var isSheetVisible by rememberSaveable { mutableStateOf(false) }
+    val selection by selectCurrencyViewModel.state.collectAsStateWithLifecycle()
 
     val locale = LocalConfiguration.current.locales[0]
     LaunchedEffect(viewModel, locale) { viewModel.onLocaleChanged(locale) }
@@ -81,15 +78,16 @@ fun ListCurrencyRateRoute(
     ListCurrencyRateScreen(
         state = state,
         onRefresh = viewModel::onRefresh,
-        onBaseCurrencyClick = { isSheetVisible = true }
+        onBaseCurrencyClick = selectCurrencyViewModel::onOpened
     )
 
-    if (isSheetVisible) {
+    if (selection.isOpen) {
         SelectCurrencySheet(
-            viewModel = selectCurrencyViewModel,
-            onDismiss = { changed ->
-                isSheetVisible = false
-                if (changed) viewModel.onBaseCurrencyChanged()
+            state = selection,
+            onSearchChanged = selectCurrencyViewModel::onSearchChanged,
+            onCurrencySelected = selectCurrencyViewModel::onCurrencySelected,
+            onDismiss = {
+                if (selectCurrencyViewModel.onDismissed()) viewModel.onBaseCurrencyChanged()
             }
         )
     }

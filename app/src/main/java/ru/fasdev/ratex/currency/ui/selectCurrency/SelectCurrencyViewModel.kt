@@ -1,9 +1,9 @@
 package ru.fasdev.ratex.currency.ui.selectCurrency
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -15,7 +15,8 @@ import kotlinx.coroutines.launch
 import ru.fasdev.ratex.currency.domain.boundaries.interactor.CurrencyBaseInteractor
 import ru.fasdev.ratex.currency.domain.entity.CurrencyDomain
 
-class SelectCurrencyViewModel @Inject constructor(private val currencyBaseInteractor: CurrencyBaseInteractor) : ViewModel() {
+class SelectCurrencyViewModel(private val currencyBaseInteractor: CurrencyBaseInteractor, private val savedState: SavedStateHandle) :
+    ViewModel() {
     private val _state = MutableStateFlow(SelectCurrencyState())
     val state: StateFlow<SelectCurrencyState> = _state.asStateFlow()
 
@@ -24,10 +25,19 @@ class SelectCurrencyViewModel @Inject constructor(private val currencyBaseIntera
     private var allCurrencies = emptyList<CurrencyDomain>()
     private var initialCode: String? = null
 
+    init {
+        // Отсутствие ключа означает закрытую панель, пустая строка — открытый поиск без фильтра.
+        savedState.get<String>(QUERY)?.let { load(it) }
+    }
+
     fun onOpened() {
-        // При пересоздании Activity открытая панель продолжает текущую сессию.
-        if (loadJob != null) return
-        _state.value = SelectCurrencyState()
+        if (_state.value.isOpen) return
+        savedState[QUERY] = ""
+        load("")
+    }
+
+    private fun load(query: String) {
+        _state.value = SelectCurrencyState(isOpen = true, searchText = query)
         loadJob = viewModelScope.launch {
             try {
                 val currencies = currencyBaseInteractor.getAvailableCurrencies()
@@ -46,6 +56,8 @@ class SelectCurrencyViewModel @Inject constructor(private val currencyBaseIntera
     }
 
     fun onSearchChanged(text: String) {
+        if (!_state.value.isOpen) return
+        savedState[QUERY] = text
         _state.update { it.copy(searchText = text, currencies = filter(text)) }
     }
 
@@ -64,10 +76,15 @@ class SelectCurrencyViewModel @Inject constructor(private val currencyBaseIntera
     fun onDismissed(): Boolean {
         val changed = initialCode != null && initialCode != _state.value.selectedCode
         loadJob?.cancel()
+        savedState.remove<String>(QUERY)
         loadJob = null
         initialCode = null
         allCurrencies = emptyList()
         _state.value = SelectCurrencyState()
         return changed
+    }
+
+    private companion object {
+        const val QUERY = "selectCurrencyQuery"
     }
 }

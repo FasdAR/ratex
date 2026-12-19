@@ -17,8 +17,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,7 +26,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.fasdev.ratex.R
 import ru.fasdev.ratex.currency.domain.entity.CurrencyDomain
 import ru.fasdev.ratex.main.ui.RatexTheme
@@ -37,20 +34,21 @@ const val TAG_SELECT_CURRENCY_SHEET = "select_currency_sheet"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SelectCurrencySheet(viewModel: SelectCurrencyViewModel, onDismiss: (Boolean) -> Unit) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-
-    LaunchedEffect(Unit) { viewModel.onOpened() }
-
+fun SelectCurrencySheet(
+    state: SelectCurrencyState,
+    onSearchChanged: (String) -> Unit,
+    onCurrencySelected: (CurrencyDomain) -> Unit,
+    onDismiss: () -> Unit
+) {
     ModalBottomSheet(
-        onDismissRequest = { onDismiss(viewModel.onDismissed()) },
+        onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Color.White
     ) {
         SelectCurrencyContent(
             state = state,
-            onSearchChanged = viewModel::onSearchChanged,
-            onCurrencySelected = viewModel::onCurrencySelected
+            onSearchChanged = onSearchChanged,
+            onCurrencySelected = onCurrencySelected
         )
     }
 }
