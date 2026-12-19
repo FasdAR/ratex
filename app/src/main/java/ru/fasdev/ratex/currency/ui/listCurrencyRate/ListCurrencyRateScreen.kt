@@ -1,5 +1,6 @@
 package ru.fasdev.ratex.currency.ui.listCurrencyRate
 
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -16,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -44,10 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import java.text.DecimalFormat
 import ru.fasdev.ratex.R
 import ru.fasdev.ratex.currency.domain.entity.CurrencyDomain
-import ru.fasdev.ratex.currency.domain.entity.RateCurrencyDomain
 import ru.fasdev.ratex.currency.ui.selectCurrency.SelectCurrencySheet
 import ru.fasdev.ratex.currency.ui.selectCurrency.SelectCurrencyViewModel
 import ru.fasdev.ratex.main.ui.RatexTheme
@@ -59,14 +59,21 @@ private val ColorSecondaryText = Color(0xFF7B7B7B)
 private val ColorDivider = Color(0xFFEAEAEA)
 
 @Composable
-fun ListCurrencyRateRoute(viewModel: ListCurrencyRateViewModel, selectCurrencyViewModel: SelectCurrencyViewModel) {
+fun ListCurrencyRateRoute(
+    viewModel: ListCurrencyRateViewModel,
+    selectCurrencyViewModel: SelectCurrencyViewModel,
+    showError: (Context, String) -> Unit = { context, message -> Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var isSheetVisible by rememberSaveable { mutableStateOf(false) }
+
+    val locale = LocalConfiguration.current.locales[0]
+    LaunchedEffect(viewModel, locale) { viewModel.onLocaleChanged(locale) }
 
     val context = LocalContext.current
     LaunchedEffect(state.errorMessage) {
         state.errorMessage?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            showError(context, it)
             viewModel.onErrorShown()
         }
     }
@@ -80,9 +87,9 @@ fun ListCurrencyRateRoute(viewModel: ListCurrencyRateViewModel, selectCurrencyVi
     if (isSheetVisible) {
         SelectCurrencySheet(
             viewModel = selectCurrencyViewModel,
-            onDismiss = {
+            onDismiss = { changed ->
                 isSheetVisible = false
-                viewModel.onBaseCurrencyChanged()
+                if (changed) viewModel.onBaseCurrencyChanged()
             }
         )
     }
@@ -119,7 +126,7 @@ fun ListCurrencyRateScreen(state: ListCurrencyRateState, onRefresh: () -> Unit, 
                     contentPadding = PaddingValues(vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    items(state.rates, key = { it.currency.currencyCode }) { rate ->
+                    items(state.rates, key = { it.currency.currencyCode }, contentType = { "rate" }) { rate ->
                         CurrencyRateItem(rate)
                     }
                 }
@@ -136,9 +143,9 @@ private fun ListCurrencyRateScreenPreview() {
             state = ListCurrencyRateState(
                 baseCurrency = "USD",
                 rates = listOf(
-                    RateCurrencyDomain(CurrencyDomain.getInstance("EUR"), 0.92),
-                    RateCurrencyDomain(CurrencyDomain.getInstance("GBP"), 0.78),
-                    RateCurrencyDomain(CurrencyDomain.getInstance("JPY"), 151.35)
+                    CurrencyRateUi(CurrencyDomain.getInstance("EUR"), "0.92"),
+                    CurrencyRateUi(CurrencyDomain.getInstance("GBP"), "0.78"),
+                    CurrencyRateUi(CurrencyDomain.getInstance("JPY"), "151.35")
                 )
             ),
             onRefresh = {},
@@ -148,7 +155,9 @@ private fun ListCurrencyRateScreenPreview() {
 }
 
 @Composable
-private fun CurrencyRateItem(rate: RateCurrencyDomain) {
+private fun CurrencyRateItem(rate: CurrencyRateUi) {
+    val iconShape = RoundedCornerShape(8.dp)
+
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -156,15 +165,15 @@ private fun CurrencyRateItem(rate: RateCurrencyDomain) {
         Box(
             modifier = Modifier
                 .size(36.dp)
-                .clip(CircleShape)
+                .clip(iconShape)
                 .background(ColorDivider)
-                .border(BorderStroke(1.dp, ColorDivider), CircleShape)
+                .border(BorderStroke(1.dp, ColorDivider), iconShape)
         ) {
             AsyncImage(
                 model = rate.currency.urlImage,
                 contentDescription = rate.currency.currencyCode,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().padding(1.dp).clip(CircleShape)
+                modifier = Modifier.fillMaxSize().padding(1.dp).clip(iconShape)
             )
         }
 
@@ -179,7 +188,7 @@ private fun CurrencyRateItem(rate: RateCurrencyDomain) {
             Text(text = rate.currency.currencyCode, color = ColorSecondaryText, fontSize = 12.sp)
         }
 
-        Text(text = DecimalFormat("###.##").format(rate.rate), color = Color.Black, fontSize = 16.sp)
+        Text(text = rate.formattedRate, color = Color.Black, fontSize = 16.sp)
     }
 }
 
@@ -187,6 +196,6 @@ private fun CurrencyRateItem(rate: RateCurrencyDomain) {
 @Composable
 private fun CurrencyRateItemPreview() {
     RatexTheme {
-        CurrencyRateItem(rate = RateCurrencyDomain(CurrencyDomain.getInstance("JPY"), 151.35))
+        CurrencyRateItem(CurrencyRateUi(CurrencyDomain.getInstance("JPY"), "151.35"))
     }
 }
