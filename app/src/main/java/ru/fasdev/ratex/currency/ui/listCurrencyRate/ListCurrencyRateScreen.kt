@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -149,6 +149,8 @@ private fun ListCurrencyRateScreenPreview() {
 
 @Composable
 private fun CurrencyRateItem(rate: RateCurrencyDomain) {
+    val iconShape = RoundedCornerShape(8.dp)
+
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -156,15 +158,15 @@ private fun CurrencyRateItem(rate: RateCurrencyDomain) {
         Box(
             modifier = Modifier
                 .size(36.dp)
-                .clip(CircleShape)
+                .clip(iconShape)
                 .background(ColorDivider)
-                .border(BorderStroke(1.dp, ColorDivider), CircleShape)
+                .border(BorderStroke(1.dp, ColorDivider), iconShape)
         ) {
             AsyncImage(
                 model = rate.currency.urlImage,
                 contentDescription = rate.currency.currencyCode,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().padding(1.dp).clip(CircleShape)
+                modifier = Modifier.fillMaxSize().padding(1.dp).clip(iconShape)
             )
         }
 
