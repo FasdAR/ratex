@@ -25,11 +25,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.fasdev.ratex.R
 import ru.fasdev.ratex.currency.domain.entity.CurrencyDomain
+import ru.fasdev.ratex.main.ui.RatexTheme
 
 const val TAG_SELECT_CURRENCY_SHEET = "select_currency_sheet"
 
@@ -96,5 +98,21 @@ fun SelectCurrencyContent(state: SelectCurrencyState, onSearchChanged: (String) 
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SelectCurrencyContentPreview() {
+    val usd = CurrencyDomain.getInstance("USD")
+    RatexTheme {
+        SelectCurrencyContent(
+            state = SelectCurrencyState(
+                currencies = listOf(usd, CurrencyDomain.getInstance("EUR"), CurrencyDomain.getInstance("JPY")),
+                baseCurrency = usd
+            ),
+            onSearchChanged = {},
+            onCurrencySelected = {}
+        )
     }
 }

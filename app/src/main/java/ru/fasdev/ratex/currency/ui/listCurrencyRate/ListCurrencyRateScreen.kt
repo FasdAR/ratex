@@ -39,15 +39,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import java.text.DecimalFormat
 import ru.fasdev.ratex.R
+import ru.fasdev.ratex.currency.domain.entity.CurrencyDomain
 import ru.fasdev.ratex.currency.domain.entity.RateCurrencyDomain
 import ru.fasdev.ratex.currency.ui.selectCurrency.SelectCurrencySheet
 import ru.fasdev.ratex.currency.ui.selectCurrency.SelectCurrencyViewModel
+import ru.fasdev.ratex.main.ui.RatexTheme
 
 const val TAG_LIST_CURRENCY_RATE = "list_currency_rate"
 const val TAG_BASE_CURRENCY = "base_currency"
@@ -125,6 +128,25 @@ fun ListCurrencyRateScreen(state: ListCurrencyRateState, onRefresh: () -> Unit, 
     }
 }
 
+@Preview
+@Composable
+private fun ListCurrencyRateScreenPreview() {
+    RatexTheme {
+        ListCurrencyRateScreen(
+            state = ListCurrencyRateState(
+                baseCurrency = "USD",
+                rates = listOf(
+                    RateCurrencyDomain(CurrencyDomain.getInstance("EUR"), 0.92),
+                    RateCurrencyDomain(CurrencyDomain.getInstance("GBP"), 0.78),
+                    RateCurrencyDomain(CurrencyDomain.getInstance("JPY"), 151.35)
+                )
+            ),
+            onRefresh = {},
+            onBaseCurrencyClick = {}
+        )
+    }
+}
+
 @Composable
 private fun CurrencyRateItem(rate: RateCurrencyDomain) {
     Row(
@@ -158,5 +180,13 @@ private fun CurrencyRateItem(rate: RateCurrencyDomain) {
         }
 
         Text(text = DecimalFormat("###.##").format(rate.rate), color = Color.Black, fontSize = 16.sp)
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun CurrencyRateItemPreview() {
+    RatexTheme {
+        CurrencyRateItem(rate = RateCurrencyDomain(CurrencyDomain.getInstance("JPY"), 151.35))
     }
 }
