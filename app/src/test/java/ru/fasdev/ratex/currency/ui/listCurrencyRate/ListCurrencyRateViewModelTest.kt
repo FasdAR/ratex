@@ -1,5 +1,9 @@
 package ru.fasdev.ratex.currency.ui.listCurrencyRate
 
+import java.util.Locale
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Before
@@ -36,17 +40,24 @@ class ListCurrencyRateViewModelTest {
     @Before
     fun setUp() = runTest {
         Mockito.`when`(currencyBaseInteractor.getBaseCurrency()).thenReturn(testCurrency)
-        Mockito.`when`(currencyRateInteractor.getExchangeRates()).thenReturn(testList)
     }
 
-    private fun createViewModel() = ListCurrencyRateViewModel(currencyBaseInteractor, currencyRateInteractor)
+    private suspend fun createViewModel(): ListCurrencyRateViewModel {
+        Mockito.`when`(currencyRateInteractor.getExchangeRates()).thenReturn(testList)
+        return ListCurrencyRateViewModel(currencyBaseInteractor, currencyRateInteractor).apply {
+            onLocaleChanged(Locale.US)
+        }
+    }
 
     @Test
     fun testInitLoadsBaseCurrencyAndRates() = runTest {
         val viewModel = createViewModel()
 
         assertThat(viewModel.state.value.baseCurrency).isEqualTo(testCurrency.currencyCode)
-        assertThat(viewModel.state.value.rates).isEqualTo(testList)
+        assertThat(viewModel.state.value.rates).containsExactly(
+            CurrencyRateUi(testList[0].currency, "77"),
+            CurrencyRateUi(testList[1].currency, "99")
+        )
         assertThat(viewModel.state.value.isRefreshing).isFalse()
         assertThat(viewModel.state.value.errorMessage).isNull()
     }
@@ -62,7 +73,30 @@ class ListCurrencyRateViewModelTest {
         viewModel.onBaseCurrencyChanged()
 
         assertThat(viewModel.state.value.baseCurrency).isEqualTo(newCurrency.currencyCode)
-        assertThat(viewModel.state.value.rates).isEqualTo(newList)
+        assertThat(viewModel.state.value.rates).containsExactly(CurrencyRateUi(testCurrency, "1.5"))
+    }
+
+    @Test
+    fun cancelledRefreshCannotOverwriteNewerRates() = runTest {
+        lateinit var pending: Continuation<List<RateCurrencyDomain>>
+        val interactor = object : CurrencyRateInteractor {
+            var first = true
+
+            override suspend fun getExchangeRates(): List<RateCurrencyDomain> {
+                if (!first) return testList
+                first = false
+                // Источник игнорирует отмену и возвращает старый ответ позже нового.
+                return suspendCoroutine { pending = it }
+            }
+        }
+        val model = ListCurrencyRateViewModel(currencyBaseInteractor, interactor)
+        model.onRefresh()
+        val latest = model.state.value
+        assertThat(latest.rates).hasSize(2)
+
+        pending.resume(emptyList())
+
+        assertThat(model.state.value).isEqualTo(latest)
     }
 
     @Test
@@ -76,7 +110,10 @@ class ListCurrencyRateViewModelTest {
 
         assertThat(viewModel.state.value.errorMessage).isEqualTo(testMessage)
         assertThat(viewModel.state.value.isRefreshing).isFalse()
-        assertThat(viewModel.state.value.rates).isEqualTo(testList)
+        assertThat(viewModel.state.value.rates).containsExactly(
+            CurrencyRateUi(testList[0].currency, "77"),
+            CurrencyRateUi(testList[1].currency, "99")
+        )
     }
 
     @Test

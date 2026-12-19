@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,39 +21,53 @@ class SelectCurrencyViewModel @Inject constructor(private val currencyBaseIntera
 
     private var loadJob: Job? = null
 
-    /** Вызывается при каждом открытии sheet: ViewModel живёт дольше sheet, поэтому поиск сбрасывается здесь. */
+    private var allCurrencies = emptyList<CurrencyDomain>()
+    private var initialCode: String? = null
+
     fun onOpened() {
-        _state.update { it.copy(searchText = "") }
-        loadAvailableCurrencies()
-    }
-
-    fun onSearchChanged(text: String) {
-        _state.update { it.copy(searchText = text) }
-        loadAvailableCurrencies()
-    }
-
-    fun onCurrencySelected(currency: CurrencyDomain) {
-        currencyBaseInteractor.setBaseCurrency(currency)
-        loadAvailableCurrencies()
-    }
-
-    private fun loadAvailableCurrencies() {
-        loadJob?.cancel()
+        // При пересоздании Activity открытая панель продолжает текущую сессию.
+        if (loadJob != null) return
+        _state.value = SelectCurrencyState()
         loadJob = viewModelScope.launch {
             try {
-                val availableCurrencies = currencyBaseInteractor.getAvailableCurrencies()
-                val baseCurrency = currencyBaseInteractor.getBaseCurrency()
-                val filtered = currencyBaseInteractor.filterSearchAvailbaleCurrenciesNameCode(
-                    availableCurrencies,
-                    _state.value.searchText
-                )
-
-                _state.update { it.copy(currencies = filtered, baseCurrency = baseCurrency) }
+                val currencies = currencyBaseInteractor.getAvailableCurrencies()
+                ensureActive()
+                val code = currencyBaseInteractor.getBaseCurrency().currencyCode
+                ensureActive()
+                initialCode = code
+                allCurrencies = currencies
+                _state.update { it.copy(currencies = filter(it.searchText), selectedCode = code) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.d("ERROR", e.toString())
             }
         }
+    }
+
+    fun onSearchChanged(text: String) {
+        _state.update { it.copy(searchText = text, currencies = filter(text)) }
+    }
+
+    private fun filter(text: String) = if (initialCode == null) {
+        emptyList()
+    } else {
+        currencyBaseInteractor.filterSearchAvailbaleCurrenciesNameCode(allCurrencies, text)
+    }
+
+    fun onCurrencySelected(currency: CurrencyDomain) {
+        if (initialCode == null || currency.currencyCode == _state.value.selectedCode) return
+        currencyBaseInteractor.setBaseCurrency(currency)
+        _state.update { it.copy(selectedCode = currency.currencyCode) }
+    }
+
+    fun onDismissed(): Boolean {
+        val changed = initialCode != null && initialCode != _state.value.selectedCode
+        loadJob?.cancel()
+        loadJob = null
+        initialCode = null
+        allCurrencies = emptyList()
+        _state.value = SelectCurrencyState()
+        return changed
     }
 }

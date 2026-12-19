@@ -1,81 +1,97 @@
 package ru.fasdev.ratex.currency.ui.selectCurrency
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.mockito.Mock
-import org.mockito.Mockito
-import org.mockito.junit.MockitoJUnit
 import ru.fasdev.ratex.core.rule.MainDispatcherRule
-import ru.fasdev.ratex.currency.domain.boundaries.interactor.CurrencyBaseInteractor
+import ru.fasdev.ratex.currency.domain.boundaries.repo.CurrencyBaseRepo
 import ru.fasdev.ratex.currency.domain.entity.CurrencyDomain
+import ru.fasdev.ratex.currency.domain.interactor.CurrencyBaseInteractorImpl
 
 class SelectCurrencyViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
-    @get:Rule val mockJunit = MockitoJUnit.rule()
+    private val usd = CurrencyDomain("USD", "$", "Dollar", null)
+    private val eur = CurrencyDomain("EUR", "€", "Euro", null)
+    private var base = usd
+    private var currencies = listOf(eur, usd)
+    private var loads = 0
+    private var reads = 0
+    private var writes = 0
+    private val ready = CompletableDeferred<Unit>()
+    private val repo = object : CurrencyBaseRepo {
+        override suspend fun getAvailableCurrencies(): List<CurrencyDomain> {
+            loads++
+            ready.await()
+            return currencies
+        }
 
-    // #region Mock
-    @Mock lateinit var currencyBaseInteractor: CurrencyBaseInteractor
-    // #endregion
+        override suspend fun getBaseCurrency(): CurrencyDomain {
+            reads++
+            return base
+        }
 
-    // #region Test Data
-    val testCurrency = CurrencyDomain.getInstance("USD")
-    val testList = listOf(
-        CurrencyDomain.getInstance("RUB"),
-        CurrencyDomain.getInstance("EUR")
-    )
-    // #endregion
+        override fun setBaseCurrency(baseCurrency: CurrencyDomain) {
+            writes++
+            base = baseCurrency
+        }
+    }
+    private val model = SelectCurrencyViewModel(CurrencyBaseInteractorImpl(repo))
 
-    lateinit var viewModel: SelectCurrencyViewModel
+    @Test
+    fun searchAndSelectionUseOneSnapshotPerOpening() = runTest {
+        ready.complete(Unit)
+        model.onOpened()
+        for (text in listOf("e", "eu")) {
+            model.onSearchChanged(text)
+            assertThat(model.state.value.currencies).isEmpty()
+        }
+        model.onSearchChanged("eur")
+        assertThat(model.state.value.currencies).containsExactly(eur)
+        model.onCurrencySelected(eur)
+        model.onCurrencySelected(eur)
+        model.onOpened() // Activity recreated
+        assertThat(model.state.value.searchText).isEqualTo("eur")
+        assertThat(model.state.value.selectedCode).isEqualTo("EUR")
+        model.onSearchChanged("")
+        assertThat(model.state.value.currencies).containsExactly(usd, eur)
+        assertThat(listOf(loads, reads, writes)).containsExactly(1, 1, 1)
+        assertThat(model.onDismissed()).isTrue()
 
-    @Before
-    fun setUp() = runTest {
-        Mockito.`when`(currencyBaseInteractor.filterSearchAvailbaleCurrenciesNameCode(testList, "")).thenReturn(testList)
-        Mockito.`when`(currencyBaseInteractor.getBaseCurrency()).thenReturn(testCurrency)
-        Mockito.`when`(currencyBaseInteractor.getAvailableCurrencies()).thenReturn(testList)
-
-        viewModel = SelectCurrencyViewModel(currencyBaseInteractor)
+        currencies = listOf(eur)
+        model.onOpened()
+        assertThat(model.state.value.currencies).containsExactly(eur)
+        assertThat(model.state.value.selectedCode).isEqualTo("EUR")
+        assertThat(listOf(loads, reads)).containsExactly(2, 2)
     }
 
     @Test
-    fun testOpenedLoadsCurrencies() = runTest {
-        viewModel.onOpened()
-
-        assertThat(viewModel.state.value.currencies).isEqualTo(testList)
-        assertThat(viewModel.state.value.baseCurrency).isEqualTo(testCurrency)
+    fun loadingUsesLatestQueryAndUnknownBaseDoesNotTriggerRefresh() = runTest {
+        model.onOpened()
+        assertThat(model.onDismissed()).isFalse()
+        model.onOpened()
+        model.onSearchChanged("eur")
+        model.onSearchChanged("OLL")
+        ready.complete(Unit)
+        assertThat(model.state.value.currencies).containsExactly(usd)
+        assertThat(reads).isEqualTo(1)
     }
 
     @Test
-    fun testSearchCurrency() = runTest {
-        val testSearchList = listOf(CurrencyDomain.getInstance("RUB"))
-        Mockito.`when`(currencyBaseInteractor.filterSearchAvailbaleCurrenciesNameCode(testList, "rub"))
-            .thenReturn(testSearchList)
-
-        viewModel.onSearchChanged("rub")
-
-        assertThat(viewModel.state.value.searchText).isEqualTo("rub")
-        assertThat(viewModel.state.value.currencies).isEqualTo(testSearchList)
-    }
-
-    @Test
-    fun testOpenedResetsSearch() = runTest {
-        viewModel.onSearchChanged("rub")
-
-        viewModel.onOpened()
-
-        assertThat(viewModel.state.value.searchText).isEmpty()
-    }
-
-    @Test
-    fun testCurrencySelected() = runTest {
-        val selectedCurrency = CurrencyDomain.getInstance("RUB")
-
-        viewModel.onCurrencySelected(selectedCurrency)
-
-        Mockito.verify(currencyBaseInteractor).setBaseCurrency(selectedCurrency)
-        assertThat(viewModel.state.value.currencies).isEqualTo(testList)
+    fun dismissOnlyReportsNetChange() = runTest {
+        ready.complete(Unit)
+        model.onOpened()
+        assertThat(model.onDismissed()).isFalse()
+        model.onOpened()
+        model.onCurrencySelected(usd)
+        assertThat(writes).isZero()
+        assertThat(model.onDismissed()).isFalse()
+        model.onOpened()
+        model.onCurrencySelected(eur)
+        model.onCurrencySelected(usd)
+        assertThat(model.onDismissed()).isFalse()
+        assertThat(writes).isEqualTo(2)
     }
 }

@@ -37,13 +37,13 @@ const val TAG_SELECT_CURRENCY_SHEET = "select_currency_sheet"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SelectCurrencySheet(viewModel: SelectCurrencyViewModel, onDismiss: () -> Unit) {
+fun SelectCurrencySheet(viewModel: SelectCurrencyViewModel, onDismiss: (Boolean) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { viewModel.onOpened() }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { onDismiss(viewModel.onDismissed()) },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Color.White
     ) {
@@ -78,8 +78,8 @@ fun SelectCurrencyContent(state: SelectCurrencyState, onSearchChanged: (String) 
         HorizontalDivider(color = Color(0xFFEAEAEA))
 
         LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
-            items(state.currencies, key = { it.currencyCode }) { currency ->
-                val isSelected = currency.currencyCode == state.baseCurrency?.currencyCode
+            items(state.currencies, key = { it.currencyCode }, contentType = { "currency" }) { currency ->
+                val isSelected = currency.currencyCode == state.selectedCode
 
                 Row(
                     modifier = Modifier
@@ -109,7 +109,7 @@ private fun SelectCurrencyContentPreview() {
         SelectCurrencyContent(
             state = SelectCurrencyState(
                 currencies = listOf(usd, CurrencyDomain.getInstance("EUR"), CurrencyDomain.getInstance("JPY")),
-                baseCurrency = usd
+                selectedCode = usd.currencyCode
             ),
             onSearchChanged = {},
             onCurrencySelected = {}
