@@ -1,6 +1,7 @@
 package ru.fasdev.ratex.currency.ui.listCurrencyRate
 
 import android.os.Build
+import java.util.Locale
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Rule
@@ -44,9 +45,10 @@ class ListCurrencyRateViewModelOfflineTest {
         val viewModel = ListCurrencyRateViewModel(currencyBaseInteractor, currencyRateInteractor)
         assertThat(viewModel.state.value.baseCurrency).isNull()
 
+        viewModel.onLocaleChanged(Locale.US)
         viewModel.onRefresh()
 
         assertThat(viewModel.state.value.baseCurrency).isEqualTo(testCurrency.currencyCode)
-        assertThat(viewModel.state.value.rates).isEqualTo(testList)
+        assertThat(viewModel.state.value.rates).containsExactly(CurrencyRateUi(testList.single().currency, "99"))
     }
 }

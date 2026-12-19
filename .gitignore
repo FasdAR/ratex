@@ -9,3 +9,12 @@
 .cxx
 /docs-ai/artifact
 /.kotlin
+/keystore.properties
+*.jks
+*.keystore
+/signature
+
+/.codegraph
+/.agents
+skills-lock.json
+/.codex

@@ -1,0 +1,9 @@
+.gradle
+/.codegraph
+/.agents
+skills-lock.json
+/.codex
+/signature
+*.jks
+*.keystore
+/local.properties

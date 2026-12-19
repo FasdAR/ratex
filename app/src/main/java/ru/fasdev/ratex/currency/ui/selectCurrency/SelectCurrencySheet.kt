@@ -17,29 +17,29 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.fasdev.ratex.R
 import ru.fasdev.ratex.currency.domain.entity.CurrencyDomain
+import ru.fasdev.ratex.main.ui.RatexTheme
 
 const val TAG_SELECT_CURRENCY_SHEET = "select_currency_sheet"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SelectCurrencySheet(viewModel: SelectCurrencyViewModel, onDismiss: () -> Unit) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-
-    LaunchedEffect(Unit) { viewModel.onOpened() }
-
+fun SelectCurrencySheet(
+    state: SelectCurrencyState,
+    onSearchChanged: (String) -> Unit,
+    onCurrencySelected: (CurrencyDomain) -> Unit,
+    onDismiss: () -> Unit
+) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -47,8 +47,8 @@ fun SelectCurrencySheet(viewModel: SelectCurrencyViewModel, onDismiss: () -> Uni
     ) {
         SelectCurrencyContent(
             state = state,
-            onSearchChanged = viewModel::onSearchChanged,
-            onCurrencySelected = viewModel::onCurrencySelected
+            onSearchChanged = onSearchChanged,
+            onCurrencySelected = onCurrencySelected
         )
     }
 }
@@ -76,8 +76,8 @@ fun SelectCurrencyContent(state: SelectCurrencyState, onSearchChanged: (String) 
         HorizontalDivider(color = Color(0xFFEAEAEA))
 
         LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
-            items(state.currencies, key = { it.currencyCode }) { currency ->
-                val isSelected = currency.currencyCode == state.baseCurrency?.currencyCode
+            items(state.currencies, key = { it.currencyCode }, contentType = { "currency" }) { currency ->
+                val isSelected = currency.currencyCode == state.selectedCode
 
                 Row(
                     modifier = Modifier
@@ -96,5 +96,21 @@ fun SelectCurrencyContent(state: SelectCurrencyState, onSearchChanged: (String) 
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SelectCurrencyContentPreview() {
+    val usd = CurrencyDomain.getInstance("USD")
+    RatexTheme {
+        SelectCurrencyContent(
+            state = SelectCurrencyState(
+                currencies = listOf(usd, CurrencyDomain.getInstance("EUR"), CurrencyDomain.getInstance("JPY")),
+                selectedCode = usd.currencyCode
+            ),
+            onSearchChanged = {},
+            onCurrencySelected = {}
+        )
     }
 }
