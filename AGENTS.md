@@ -1,7 +1,3 @@
-# AGENTS.md
-
-This file provides guidance to AI coding agents (Claude Code, etc.) when working with code in this repository.
-
 ## Проект
 - Тип: Android-приложение, пакет: `ru.fasdev.ratex`
 - Язык: Kotlin
