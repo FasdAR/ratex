@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.espresso.Espresso.pressBack
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -77,7 +78,7 @@ class CurrencyRouteTest {
             Dispatchers.Main.immediate
         )
         val base = CurrencyBaseInteractorImpl(repo)
-        selection = SelectCurrencyViewModel(base)
+        selection = SelectCurrencyViewModel(base, SavedStateHandle())
         rates = ListCurrencyRateViewModel(
             base,
             object : CurrencyRateInteractor {

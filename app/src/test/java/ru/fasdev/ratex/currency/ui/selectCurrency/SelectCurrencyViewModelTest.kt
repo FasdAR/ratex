@@ -1,5 +1,6 @@
 package ru.fasdev.ratex.currency.ui.selectCurrency
 
+import androidx.lifecycle.SavedStateHandle
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
@@ -38,7 +39,10 @@ class SelectCurrencyViewModelTest {
             base = baseCurrency
         }
     }
-    private val model = SelectCurrencyViewModel(CurrencyBaseInteractorImpl(repo))
+    private val savedState = SavedStateHandle()
+    private val model = newModel()
+
+    private fun newModel() = SelectCurrencyViewModel(CurrencyBaseInteractorImpl(repo), savedState)
 
     @Test
     fun searchAndSelectionUseOneSnapshotPerOpening() = runTest {
@@ -93,5 +97,47 @@ class SelectCurrencyViewModelTest {
         model.onCurrencySelected(usd)
         assertThat(model.onDismissed()).isFalse()
         assertThat(writes).isEqualTo(2)
+    }
+
+    @Test
+    fun closedPanelDoesNotLoadAndReopeningStartsEmpty() = runTest {
+        assertThat(model.state.value).isEqualTo(SelectCurrencyState())
+        assertThat(loads).isZero()
+        model.onOpened()
+        model.onSearchChanged("EUR")
+        model.onDismissed()
+        val restored = newModel()
+        assertThat(restored.state.value.isOpen).isFalse()
+        assertThat(loads).isOne()
+        restored.onOpened()
+        assertThat(restored.state.value.searchText).isEmpty()
+        restored.onDismissed()
+    }
+
+    @Test
+    fun restoredPanelFiltersLatestInputDuringLoad() = runTest {
+        model.onOpened()
+        model.onSearchChanged("EU")
+        val restored = newModel()
+        assertThat(restored.state.value).isEqualTo(SelectCurrencyState(isOpen = true, searchText = "EU"))
+        restored.onSearchChanged("EUR")
+        assertThat(restored.state.value.currencies).isEmpty()
+        ready.complete(Unit)
+        assertThat(restored.state.value.searchText).isEqualTo("EUR")
+        assertThat(restored.state.value.currencies).containsExactly(eur)
+        assertThat(loads).isEqualTo(2)
+    }
+
+    @Test
+    fun restoreUsesCurrentBaseWithoutReplayingSelection() = runTest {
+        ready.complete(Unit)
+        model.onOpened()
+        model.onSearchChanged("EUR")
+        model.onCurrencySelected(eur)
+        val restored = newModel()
+        assertThat(restored.state.value.selectedCode).isEqualTo("EUR")
+        assertThat(restored.state.value.currencies).containsExactly(eur)
+        assertThat(restored.onDismissed()).isFalse()
+        assertThat(listOf(loads, reads, writes)).containsExactly(2, 2, 1)
     }
 }
